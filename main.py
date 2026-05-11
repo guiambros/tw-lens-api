@@ -6,6 +6,7 @@ from tweety import TwitterAsync
 app = FastAPI(title="X Timeline API")
 
 tw_app = None
+DELAY_BETWEEN_RETRIES = 2  # seconds
 
 
 async def get_twitter_client():
@@ -68,7 +69,7 @@ async def fetch_and_format_tweets(fetch_coroutine, count: int):
                 global tw_app
                 tw_app = None
                 raise HTTPException(status_code=500, detail=f"Failed after {max_retries} attempts. Error: {str(e)}")
-            await asyncio.sleep(1)
+            await asyncio.sleep(DELAY_BETWEEN_RETRIES)
 
     return {"status": "success", "count": 0, "data": []}
 
@@ -125,6 +126,6 @@ async def get_my_lists():
                 global tw_app
                 tw_app = None
                 raise HTTPException(status_code=500, detail=f"Failed fetching lists. Error: {str(e)}")
-            await asyncio.sleep(1)
+            await asyncio.sleep(DELAY_BETWEEN_RETRIES)
 
     return {"status": "success", "count": 0, "data": []}
