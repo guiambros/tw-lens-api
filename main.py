@@ -1,9 +1,30 @@
 import os
 import asyncio
-from fastapi import FastAPI, HTTPException
+from typing import Optional
+from fastapi import FastAPI, HTTPException, Security, Depends
+from fastapi.security import APIKeyHeader
 from tweety import TwitterAsync
 
-app = FastAPI(title="X Timeline API")
+# Define the expected header key. auto_error=False allows us to handle the missing header
+# manually when the API key is actually required.
+api_key_header = APIKeyHeader(name="TW_LENS_API_KEY", auto_error=False)
+
+
+async def verify_api_key(api_key: Optional[str] = Security(api_key_header)):
+    expected_api_key = os.environ.get("TW_LENS_API_KEY")
+
+    # If no API key is configured, security is disabled.
+    if not expected_api_key:
+        return None
+
+    # If configured but header is missing or incorrect
+    if not api_key or api_key != expected_api_key:
+        raise HTTPException(status_code=403, detail="Invalid or missing TW_LENS_API_KEY header")
+    return api_key
+
+
+# Apply the security dependency globally
+app = FastAPI(title="tw-lens API", dependencies=[Depends(verify_api_key)])
 
 tw_app = None
 DELAY_BETWEEN_RETRIES = 2  # seconds

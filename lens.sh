@@ -5,6 +5,7 @@ PORT=8000
 
 #AUTH_TOKEN="add your token here, or source from .env"
 #CT0="add your ct0 secret here, or source from .env"
+#TW_LENS_API_KEY="add your api key here, or source from .env"
 
 # Action Flags
 DO_BUILD=0
@@ -103,6 +104,7 @@ if [[ $DO_RUN -eq 1 ]]; then
       -p "${PORT}:8000" \
       -e AUTH_TOKEN="${AUTH_TOKEN}" \
       -e CT0="${CT0}" \
+      -e TW_LENS_API_KEY="${TW_LENS_API_KEY}" \
       $MOUNT_ARGS \
       "$IMAGE_NAME"
 

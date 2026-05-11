@@ -35,6 +35,9 @@ Open `lens.sh` and replace the placeholder variables at the top of the file, or 
 ```bash
 AUTH_TOKEN="your_auth_token_here"
 CT0="your_ct0_here"
+
+# Optional: Add an API key to secure your instance
+TW_LENS_API_KEY="your_api_key_here"
 ```
 
 ### 2. Build the Image
@@ -67,6 +70,7 @@ docker run -d \
   -p 8000:8000 \
   -e AUTH_TOKEN="your_auth_token_here" \
   -e CT0="your_ct0_here" \
+  -e TW_LENS_API_KEY="your_api_key_here" \
   tw-lens
 ```
 
@@ -105,26 +109,32 @@ All endpoints return a standardized JSON structure:
 
 ## Usage Examples
 
-Once the service is running, you can consume the API using `curl`:
+Once the service is running, you can consume the API using `curl`. 
+
+**Note:** If you configured a `TW_LENS_API_KEY` when running docker, you must provide it in every request using the `TW_LENS_API_KEY` header. If no key was configured, security is disabled and the header is not required.
 
 **Fetch Home Timeline (20 tweets):**
 ```bash
-curl http://localhost:8000/timeline/20
+# without API Key (default)
+curl -X GET http://localhost:8000/timeline/20
+
+# with API Key (same for all commands below; ommited for brevity)
+curl -H "TW_LENS_API_KEY: your_api_key_here" -X GET http://localhost:8000/timeline/20
 ```
 
 **Fetch Notifications (10 items):**
 ```bash
-curl http://localhost:8000/notifications/10
+curl -X GET http://localhost:8000/notifications/10
 ```
 
 **List all your Twitter Lists:**
 ```bash
-curl http://localhost:8000/lists
+curl -X GET http://localhost:8000/lists
 ```
 
 **Fetch Tweets from a specific List (ID: `123456789`, 15 tweets):**
 ```bash
-curl http://localhost:8000/lists/123456789/15
+curl -X GET http://localhost:8000/lists/123456789/15
 ```
 
 ---
