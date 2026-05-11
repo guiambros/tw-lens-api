@@ -52,6 +52,24 @@ Spin up the service. By default, it binds to port 8000.
 ```
 *(Optional: Use `--port 8080` to bind to a different external port).*
 
+### Alternative: Building and Running Docker manually
+If you prefer to build and run the docker container manually, you can use:
+
+**Build:**
+```bash
+docker build --build-arg CACHEBUST=$(date +%s) -t tw-lens .
+```
+
+**Run:**
+```bash
+docker run -d \
+  --name tw-lens \
+  -p 8000:8000 \
+  -e AUTH_TOKEN="your_auth_token_here" \
+  -e CT0="your_ct0_here" \
+  tw-lens
+```
+
 ---
 
 ## API Reference
