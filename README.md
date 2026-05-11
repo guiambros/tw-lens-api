@@ -9,7 +9,7 @@ Built with FastAPI and [tweety](https://github.com/mahrtayyab/tweety).
 * **Multi-Feed Extraction:** Supports Home Timelines, Notifications, and specific Twitter Lists.
 * **Session Persistence:** Maintains "warm" async client sessions to mitigate X's cold-start data drops.
 * **Stateless Container:** Authentication tokens are passed as environment variables, keeping the image disposable and secure.
-* **User-friendly:** Includes a unified `lens.sh` script with hot-reload capabilities for rapid iteration.
+* **Hot-Reload by Default:** The `lens.sh` script automatically mounts `main.py` for live development.
 
 ---
 
@@ -48,7 +48,7 @@ The build script automatically forces a cache invalidation to pull the absolute 
 ```
 
 ### 3. Run the Container
-Spin up the service. By default, it binds to port 8000.
+Spin up the service. By default, it binds to port 8000 and mounts the local `main.py` for hot-reloading.
 
 ```bash
 ./lens.sh --run
@@ -71,6 +71,7 @@ docker run -d \
   -e AUTH_TOKEN="your_auth_token_here" \
   -e CT0="your_ct0_here" \
   -e TW_LENS_API_KEY="your_api_key_here" \
+  -v $(pwd)/main.py:/app/main.py \
   tw-lens
 ```
 
@@ -111,42 +112,31 @@ All endpoints return a standardized JSON structure:
 
 Once the service is running, you can consume the API using `curl`. 
 
-**Note:** If you configured a `TW_LENS_API_KEY` when running docker, you must provide it in every request using the `TW_LENS_API_KEY` header. If no key was configured, security is disabled and the header is not required.
+**Note:** If you configured a `TW_LENS_API_KEY`, you must provide it in every request using the `X-API-Key` header. If no key was configured, security is disabled and the header is not required.
 
 **Fetch Home Timeline (20 tweets):**
 ```bash
-# without API Key (default)
-curl -X GET http://localhost:8000/timeline/20
+# With API Key
+curl -H "X-API-Key: your_api_key_here" http://localhost:8000/timeline/20
 
-# with API Key (same for all commands below; ommited for brevity)
-curl -H "TW_LENS_API_KEY: your_api_key_here" -X GET http://localhost:8000/timeline/20
+# Without API Key (if security is disabled)
+curl http://localhost:8000/timeline/20
 ```
 
 **Fetch Notifications (10 items):**
 ```bash
-curl -X GET http://localhost:8000/notifications/10
+curl -H "X-API-Key: your_api_key_here" http://localhost:8000/notifications/10
 ```
 
 **List all your Twitter Lists:**
 ```bash
-curl -X GET http://localhost:8000/lists
+curl -H "X-API-Key: your_api_key_here" http://localhost:8000/lists
 ```
 
 **Fetch Tweets from a specific List (ID: `123456789`, 15 tweets):**
 ```bash
-curl -X GET http://localhost:8000/lists/123456789/15
+curl -H "X-API-Key: your_api_key_here" http://localhost:8000/lists/123456789/15
 ```
-
----
-
-## Development
-
-To work on the `main.py` logic without rebuilding the container or using interactive shells, use the debug flag. This mounts the local `main.py` file directly into the container and enables Uvicorn's hot-reload feature.
-
-```bash
-./lens.sh --run-debug
-```
-*Note: Any changes saved to `main.py` on the host machine will immediately trigger a server restart inside the container.*
 
 ---
 
@@ -155,3 +145,4 @@ To work on the `main.py` logic without rebuilding the container or using interac
 * **Rate Limiting:** This API mimics a human browsing session. Aggressive polling (e.g., fetching a timeline every 5 seconds) will likely result in the `auth_token` being rate-limited or the account being banned. It is recommended to poll no faster than once every 5 to 15 minutes. You've been warned.
 * **Zero-Tweet Drops:** X's backend occasionally drops timeline payloads on initial connection negotiations. The `main.py` router accounts for this by catching empty arrays and automatically retrying the GraphQL request up to 3 times before returning a 0-count response to the client.
 * **Cookie Expiration:** X's session cookies (specifically `ct0`) expire periodically. If the API begins returning authentication errors or empty data unexpectedly, you will need to refresh the values in `lens.sh` with new tokens from your browser.
+* **Hot-Reloading:** Any changes saved to `main.py` on the host machine will immediately trigger a server restart inside the container because it is mounted as a volume.

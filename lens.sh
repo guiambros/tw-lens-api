@@ -2,6 +2,7 @@
 
 IMAGE_NAME="tw-lens"
 PORT=8000
+ENABLE_LIVERELOAD=1
 
 #AUTH_TOKEN="add your token here, or source from .env"
 #CT0="add your ct0 secret here, or source from .env"
@@ -10,7 +11,6 @@ PORT=8000
 # Action Flags
 DO_BUILD=0
 DO_RUN=0
-DEBUG_MODE=0
 
 show_help() {
     cat << EOF
@@ -21,12 +21,11 @@ A unified script to build and run the X Timeline API container.
 Options:
   --help        Display this help message and exit
   --build       Build the Docker container with cache invalidation
-  --run         Run the container in standard mode
-  --run-debug   Run the container and mount the local main.py for hot-reloading
+  --run         Run the container
   --port <num>  Customize the external port mapped to the host (default: 8000)
 
 Examples:
-  ./lens.sh --build --run-debug
+  ./lens.sh --build --run
   ./lens.sh --run --port 8080
 EOF
 }
@@ -49,10 +48,6 @@ while [[ "$#" -gt 0 ]]; do
             ;;
         --run)
             DO_RUN=1
-            ;;
-        --run-debug)
-            DO_RUN=1
-            DEBUG_MODE=1
             ;;
         --port)
             if [[ -n "$2" && "$2" =~ ^[0-9]+$ ]]; then
@@ -91,21 +86,24 @@ if [[ $DO_RUN -eq 1 ]]; then
         docker rm -f "$IMAGE_NAME" > /dev/null
     fi
 
-    # construct the volume mount flag based on debug mode
-    MOUNT_ARGS=""
-    if [[ $DEBUG_MODE -eq 1 ]]; then
-        echo "[*] Debug mode enabled: Mounting local main.py"
-        MOUNT_ARGS="-v $(pwd)/main.py:/app/main.py"
+    echo "[*] Starting container on port ${PORT}..."
+    
+    # enable livereload
+    if [[ $ENABLE_LIVERELOAD -eq 1 ]]; then
+        echo "[*] Enabling livereload..."
+        LIVERELOAD_MNT="-v $(pwd)/main.py:/app/main.py"
+    else
+        LIVERELOAD_MNT=""
     fi
 
-    echo "[*] Starting container on port ${PORT}..."
     docker run -d \
       --name "$IMAGE_NAME" \
       -p "${PORT}:8000" \
       -e AUTH_TOKEN="${AUTH_TOKEN}" \
       -e CT0="${CT0}" \
       -e TW_LENS_API_KEY="${TW_LENS_API_KEY}" \
-      $MOUNT_ARGS \
+      -v "$(pwd)/main.py:/app/main.py" \
+      "$LIVERELOAD_MNT" \
       "$IMAGE_NAME"
 
     echo "[*] Done. Check logs with: docker logs -f ${IMAGE_NAME}"
