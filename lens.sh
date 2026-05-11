@@ -1,6 +1,6 @@
 #!/bin/bash
 
-IMAGE_NAME="x-timeline-api"
+IMAGE_NAME="tw-lens"
 PORT=8000
 
 #AUTH_TOKEN="add your token here, or source from .env"
@@ -13,7 +13,7 @@ DEBUG_MODE=0
 
 show_help() {
     cat << EOF
-Usage: ./manage.sh [OPTIONS]
+Usage: ./lens.sh [OPTIONS]
 
 A unified script to build and run the X Timeline API container.
 
@@ -25,8 +25,8 @@ Options:
   --port <num>  Customize the external port mapped to the host (default: 8000)
 
 Examples:
-  ./manage.sh --build --run-debug
-  ./manage.sh --run --port 8080
+  ./lens.sh --build --run-debug
+  ./lens.sh --run --port 8080
 EOF
 }
 
