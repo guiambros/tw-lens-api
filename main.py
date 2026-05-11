@@ -5,7 +5,6 @@ from tweety import TwitterAsync
 
 app = FastAPI(title="X Timeline API")
 
-# Global variable to maintain a "warm" session across requests
 tw_app = None
 
 async def get_twitter_client():
@@ -22,43 +21,93 @@ async def get_twitter_client():
         await tw_app.load_cookies({"auth_token": auth_token, "ct0": ct0})
     return tw_app
 
-@app.get("/timeline/{count}")
-async def get_timeline(count: int):
-    client = await get_twitter_client()
-    
+async def fetch_and_format_tweets(fetch_coroutine, count: int):
+    """Executes the fetch and formats Tweet/Notification objects safely."""
     max_retries = 3
     for attempt in range(max_retries):
         try:
-            tweets = await client.get_home_timeline()
+            items = await fetch_coroutine
             results = []
             
-            for i, tweet in enumerate(tweets):
+            for i, item in enumerate(items):
                 if i >= count:
                     break
+                
+                # Use getattr to safely handle mix of Notifications and standard Tweets
+                item_id = getattr(item, "id", None)
+                author = getattr(item.author, "username", "unknown") if hasattr(item, "author") else "unknown"
+                text = getattr(item, "text", str(item))
+                created_on = str(getattr(item, "created_on", ""))
+                
                 results.append({
-                    "id": tweet.id,
-                    "author": tweet.author.username,
-                    "text": tweet.text,
-                    "created_at": str(tweet.created_on),
-                    "url": f"https://x.com/{tweet.author.username}/status/{tweet.id}"
+                    "id": item_id,
+                    "author": author,
+                    "text": text,
+                    "created_at": created_on,
+                    "url": f"https://x.com/{author}/status/{item_id}" if item_id and author != "unknown" else ""
                 })
                 
-            # If data is successfully retrieved, break the retry loop
             if len(results) > 0:
                 return {"status": "success", "count": len(results), "data": results}
                 
-            # If 0 tweets returned, it is likely a cursor/cold-start drop. 
-            # Pause briefly and let the loop try again.
             await asyncio.sleep(0.5)
             
         except Exception as e:
-            # If the library throws a hard exception, catch it and retry
             if attempt == max_retries - 1:
-                # Clear the broken session on final failure so the next request tries fresh
                 global tw_app
                 tw_app = None
-                raise HTTPException(status_code=500, detail=f"Failed after {max_retries} attempts. Last error: {str(e)}")
+                raise HTTPException(status_code=500, detail=f"Failed after {max_retries} attempts. Error: {str(e)}")
             await asyncio.sleep(1)
             
-    # If all retries complete without error but still yield 0 tweets
+    return {"status": "success", "count": 0, "data": []}
+
+@app.get("/timeline/{count}")
+async def get_timeline(count: int):
+    client = await get_twitter_client()
+    return await fetch_and_format_tweets(client.get_home_timeline(), count)
+
+@app.get("/notifications/{count}")
+async def get_tweet_notifications(count: int):
+    client = await get_twitter_client()
+    # Uses the documented method to get tweets from users with the bell enabled
+    return await fetch_and_format_tweets(client.get_tweet_notifications(), count)
+
+@app.get("/lists/{list_id}/{count}")
+async def get_list_tweets(list_id: str, count: int):
+    client = await get_twitter_client()
+    # Fetches the feed for a specific list
+    return await fetch_and_format_tweets(client.get_list_tweets(list_id), count)
+
+@app.get("/lists")
+async def get_my_lists():
+    """Fetches the authenticated user's lists to retrieve list IDs."""
+    client = await get_twitter_client()
+    max_retries = 3
+    
+    for attempt in range(max_retries):
+        try:
+            # Uses the documented get_lists method
+            lists = await client.get_lists()
+            results = []
+            
+            for lst in lists:
+                results.append({
+                    "id": getattr(lst, "id", None),
+                    "name": getattr(lst, "name", "unknown"),
+                    "description": getattr(lst, "description", ""),
+                    "member_count": getattr(lst, "member_count", 0)
+                })
+                
+            if len(results) > 0:
+                return {"status": "success", "count": len(results), "data": results}
+                
+            await asyncio.sleep(0.5)
+            
+        except Exception as e:
+            if attempt == max_retries - 1:
+                global tw_app
+                tw_app = None
+                raise HTTPException(status_code=500, detail=f"Failed fetching lists. Error: {str(e)}")
+            await asyncio.sleep(1)
+            
     return {"status": "success", "count": 0, "data": []}
